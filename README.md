@@ -4,6 +4,10 @@
 
 ## Web app
 
+**Bản online: https://stock-price-forecast-vn.streamlit.app/**
+
+Chạy trên máy:
+
 ```
 .venv\Scripts\streamlit.exe run app.py
 ```
