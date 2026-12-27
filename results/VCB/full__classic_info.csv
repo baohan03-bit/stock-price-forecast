@@ -1,0 +1,8 @@
+,Tham số chọn
+Naive,
+Moving Average,k=2
+ARIMA,"order=(0,1,1)"
+Prophet,
+Decision Tree,"max_depth=2, min_samples_leaf=20"
+XGBoost,"max_depth=2, min_child_weight=20"
+Gaussian Process,

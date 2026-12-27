@@ -1,0 +1,15 @@
+# Thư viện chạy web app (Streamlit Community Cloud cài từ file này)
+streamlit>=1.40
+plotly>=5.20
+tensorflow-cpu
+keras>=3
+pandas>=2.2
+numpy
+scipy
+scikit-learn
+statsmodels>=0.14
+xgboost
+prophet
+holidays
+requests
+threadpoolctl

@@ -1,0 +1,4 @@
+# Thêm cho notebook (chạy trên máy): pip install -r requirements.txt -r requirements-notebook.txt
+matplotlib
+nbconvert
+ipykernel
