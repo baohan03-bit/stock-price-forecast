@@ -62,9 +62,24 @@ def financial(runs, y, prev, rf):
     return pd.DataFrame(rows).T.sort_values("Sharpe", ascending=False)
 
 
-def interval(P, Y, h, level=0.95):
-    """Khoảng dự báo cho từng phiên 1..h, ước lượng từ phân phối sai số
-    log(giá thật / giá dự báo) của chính mô hình trên tập kiểm tra."""
+VOL_WINDOW = 60             # số phiên để đo độ biến động hiện tại
+
+
+def volatility(close, window=VOL_WINDOW):
+    """Độ lệch chuẩn log-return của `window` phiên gần nhất, tính tại mỗi phiên
+    (chỉ dùng dữ liệu đến hết phiên đó)."""
+    r = pd.Series(np.log(np.asarray(close, dtype=float))).diff()
+    return r.rolling(window).std().to_numpy()
+
+
+def interval(P, Y, vol, h, level=0.95):
+    """Khoảng dự báo cho từng phiên 1..h, tính theo đơn vị độ biến động.
+
+    Sai số log(giá thật / giá dự báo) trên tập kiểm tra được chia cho độ biến động
+    60 phiên tại điểm cắt (vol), rồi lấy phân vị. Khi dự báo tương lai, nhân phân
+    vị với độ biến động hiện tại: thị trường càng biến động, khoảng càng rộng.
+    Kiểm tra ngoài mẫu trên 5 mã (notebook 03, mục 6.4): độ phủ trung bình 95%,
+    so với 87% nếu dùng phân vị sai số thô."""
     q = (1 - level) / 2
-    err = np.log(Y[:, :h] / P[:, :h])
-    return np.nanquantile(err, q, axis=0), np.nanquantile(err, 1 - q, axis=0)
+    z = np.log(Y[:, :h] / P[:, :h]) / np.asarray(vol)[:, None]
+    return np.nanquantile(z, q, axis=0), np.nanquantile(z, 1 - q, axis=0)

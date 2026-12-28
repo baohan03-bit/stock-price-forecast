@@ -16,7 +16,7 @@ import streamlit as st                                        # noqa: E402
 from models import web_models                                 # noqa: E402
 from pipeline import DEEP, HORIZONS, run_symbol, risk_free    # noqa: E402
 from selection import (BENCHMARK, actual_paths, best_model,   # noqa: E402
-                       comparison, financial, interval)
+                       comparison, financial, interval, volatility)
 from web import charts                                        # noqa: E402
 
 st.set_page_config(page_title="Dự báo giá cổ phiếu", page_icon="📈", layout="wide")
@@ -83,7 +83,9 @@ tab = comparison(runs, Y, base, h)
 best = best_model(tab) if len(tab) > 1 else BENCHMARK
 fut_dates = res.future_dates[:h]
 path = runs[best]["future"][:h]
-lo_q, hi_q = interval(runs[best]["test"], Y, h)
+vol = volatility(close)
+z_lo, z_hi = interval(runs[best]["test"], Y, vol[res.origins], h)
+lo_q, hi_q = z_lo * vol[-1], z_hi * vol[-1]          # theo độ biến động hiện tại
 change = path[-1] / close[-1] - 1
 
 k1, k2, k3, k4 = st.columns(4)
@@ -181,8 +183,9 @@ with t_fc:
                  .format({"Ngày": "{:%d/%m/%Y}"}), hide_index=True, width="stretch")
     st.download_button("Tải bảng dự báo (CSV)", out.to_csv(index=False).encode("utf-8-sig"),
                        f"du_bao_{res.symbol}_{horizon}ngay.csv", "text/csv")
-    st.caption("Khoảng 95% ước lượng từ sai số thực tế của mô hình trên tập kiểm tra. "
-               "Kiểm tra ngoài mẫu trên 5 mã cho thấy giá thật chỉ nằm trong khoảng này "
-               "khoảng 86-88% số lần, nên hãy coi đây là mức dao động tối thiểu. "
+    st.caption("Khoảng 95% ước lượng từ sai số thực tế của mô hình trên tập kiểm tra, "
+               "co giãn theo độ biến động 60 phiên gần nhất: thị trường càng biến động, "
+               "khoảng càng rộng. Kiểm tra ngoài mẫu trên 5 mã: giá thật nằm trong "
+               "khoảng 95% số lần. "
                "Ngày giao dịch tương lai đã bỏ cuối tuần và ngày lễ Việt Nam (dự kiến). "
                "Kết quả phục vụ học tập, không phải lời khuyên đầu tư.")

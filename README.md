@@ -48,6 +48,7 @@ Thời gian chạy đủ 10 mô hình cho một mã trên máy Ryzen 7 7730U: kh
 | `plots.py` | - | Biểu đồ dùng chung |
 | `run_classic.py` | Chạy | Huấn luyện mô hình cổ điển, lưu dự báo và thời gian |
 | `train_deep.py` | Chạy | Huấn luyện học sâu (4 tiến trình song song) |
+| `notebook_src/` | Notebook | Mã tạo notebook 01, 03 và phần kết luận; `python notebook_src/build.py` dựng lại, chạy và xuất HTML |
 | `run_web_eval.py` | Chạy | Chạy quy trình của web trên 5 mã (cho mục 6 của notebook 03) |
 | `run_all.py` | Chạy | Tải dữ liệu mới và chạy toàn bộ |
 
