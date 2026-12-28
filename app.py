@@ -128,16 +128,30 @@ with t_cmp:
         verdict = f"sai số thấp hơn Naive **{gain:.2%}**"
     else:
         verdict = f"nhưng vẫn **không tốt hơn Naive** (RMSE cao hơn {-gain:.2%})"
+    p = tab.loc[best, "p (so với Naive)"] if best != BENCHMARK else np.nan
+    if np.isnan(p):
+        signif = ""
+    elif p < 0.05:
+        pv = f"{p:.3f}".replace(".", ",")
+        signif = (" Kiểm định Diebold-Mariano: khác biệt **có ý nghĩa thống kê** "
+                  f"(p = {pv}).")
+    else:
+        pv = f"{p:.2f}".replace(".", ",")
+        signif = (" Kiểm định Diebold-Mariano: khác biệt **không có ý nghĩa thống kê** "
+                  f"(p = {pv} ≥ 0,05), tức chưa đủ bằng chứng là tốt hơn dự báo "
+                  "\"giá giữ nguyên\".")
     st.info(f"Tầm **{horizon} ngày** = **{h} phiên** giao dịch. Mô hình tốt nhất: "
-            f"**{best}**, {verdict}.")
+            f"**{best}**, {verdict}.{signif}")
     st.caption(
         f"Cách kiểm tra: mỗi phiên trong tập kiểm tra ({len(res.origins):,} phiên) là một "
         f"điểm cắt. Mô hình chỉ dùng dữ liệu đến điểm cắt để dự báo {h} phiên tiếp theo, "
-        "rồi so với giá thật. Tham số chỉ ước lượng trên tập huấn luyện.")
+        "rồi so với giá thật. Tham số chỉ ước lượng trên tập huấn luyện. "
+        "Cột DM: âm là sai số thấp hơn Naive; p < 0,05 là khác biệt có ý nghĩa thống kê.")
     show = tab.sort_values("RMSE").copy()
     show.insert(0, "Tham số chọn", [runs[k]["info"] for k in show.index])
-    st.dataframe(show.style.format({c: "{:,.3f}" for c in show.columns[1:]})
-                 .format({"Train (giây)": "{:,.1f}", "Predict (giây)": "{:,.2f}"})
+    st.dataframe(show.style.format({c: "{:,.3f}" for c in show.columns[1:]}, na_rep="-")
+                 .format({"Train (giây)": "{:,.1f}", "Predict (giây)": "{:,.2f}",
+                          "DM": "{:+.2f}"}, na_rep="-")
                  .apply(lambda r: ["background-color: #fde3d6" if r.name == best else ""]
                         * len(r), axis=1),
                  width="stretch")

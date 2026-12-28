@@ -7,7 +7,7 @@ phiên, sai số được tính trên h phiên đầu của mọi đường dự
 import numpy as np
 import pandas as pd
 
-from evaluation import backtest
+from evaluation import backtest, dm_test
 
 # Mô hình mốc: không được chọn làm "tốt nhất", chỉ dùng để so sánh
 BENCHMARK = "Naive"
@@ -39,11 +39,28 @@ def horizon_metrics(P, Y, base, h):
             "Đúng chiều (%)": np.mean(dp[moved] == dy[moved]) * 100 if moved.any() else np.nan}
 
 
+def dm_vs_benchmark(P, P_base, Y, h):
+    """Kiểm định Diebold-Mariano: sai số của cả đường dự báo h phiên so với Naive.
+    Mất mát mỗi điểm cắt = trung bình bình phương sai số trên h phiên. Các đường
+    dự báo từ những điểm cắt liền nhau chồng lên nhau h-1 phiên, nên phương sai
+    được hiệu chỉnh với số trễ max(5, h). Trả về (DM, p-value); DM < 0: tốt hơn Naive."""
+    ok = ~np.isnan(Y[:, h - 1])
+    loss = np.mean((Y[ok, :h] - P[ok, :h]) ** 2, axis=1)
+    loss_base = np.mean((Y[ok, :h] - P_base[ok, :h]) ** 2, axis=1)
+    if np.allclose(loss, loss_base):
+        return np.nan, np.nan
+    return dm_test(loss, loss_base, lags=max(5, h))
+
+
 def comparison(runs, Y, base, h):
-    """Bảng so sánh các mô hình ở tầm h phiên, kèm tỷ lệ RMSE so với Naive."""
+    """Bảng so sánh các mô hình ở tầm h phiên, kèm tỷ lệ RMSE và kiểm định DM so với Naive."""
     tab = pd.DataFrame({k: horizon_metrics(r["test"], Y, base, h) for k, r in runs.items()}).T
     if BENCHMARK in tab.index:
         tab["RMSE / Naive"] = tab["RMSE"] / tab.loc[BENCHMARK, "RMSE"]
+        dm = {k: dm_vs_benchmark(r["test"], runs[BENCHMARK]["test"], Y, h)
+              for k, r in runs.items() if k != BENCHMARK}
+        tab["DM"] = pd.Series({k: v[0] for k, v in dm.items()})
+        tab["p (so với Naive)"] = pd.Series({k: v[1] for k, v in dm.items()})
     tab["Train (giây)"] = [r["fit_seconds"] for r in runs.values()]
     tab["Predict (giây)"] = [r["predict_seconds"] for r in runs.values()]
     return tab

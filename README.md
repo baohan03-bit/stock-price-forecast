@@ -67,7 +67,9 @@ Mở Terminal trong thư mục này:
 .venv\Scripts\python.exe run_all.py MWG          # thêm một mã mới
 ```
 
-Cài đặt lần đầu: `pip install -r requirements.txt -r requirements-notebook.txt`. Sau đó mở các notebook, chọn kernel `.venv` rồi bấm **Run All**. Notebook chỉ đọc kết quả trong `results/`, không huấn luyện lại.
+Cài đặt lần đầu: `pip install -r requirements.txt -r requirements-notebook.txt`. Sau đó mở các notebook, chọn kernel `.venv` rồi bấm **Run All**.
+
+**Bản dữ liệu cố định:** kết quả trong notebook và `results/` ứng với dữ liệu trong `data/`, tải ngày 25/12/2026 (phiên cuối 24/12/2026). Chạy lại notebook với dữ liệu này sẽ ra đúng các số liệu đã báo cáo. Chạy `run_all.py` sẽ tải dữ liệu mới và ghi đè `data/`, khi đó cần viết lại phần kết luận (`notebook_src/ket_luan_03.md`). Web app luôn tải dữ liệu mới nhất và không ghi vào `data/`. Notebook chỉ đọc kết quả trong `results/`, không huấn luyện lại.
 
 Muốn đổi danh sách mã, sửa `SYMBOLS` trong `config.py`.
 
