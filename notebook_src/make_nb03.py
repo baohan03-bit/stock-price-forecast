@@ -198,7 +198,38 @@ for col, f in [("Sharpe", "{:.2f}"), ("Tổng lợi nhuận (%)", "{:.1f}"), ("S
     display(t.style.format(f, subset=SYMBOLS).format(na_rep="-", subset=["Số mã thắng mua và giữ"]))
 """)
 M("""
-### 4.2 Giá trị danh mục theo thời gian
+### 4.2 Sharpe cao hơn mua và giữ có phải do may mắn?
+Giai đoạn kiểm tra chỉ khoảng 3 năm, nên một chiến lược có thể "thắng" mua và giữ chỉ do may mắn. Để kiểm tra, chuỗi lợi suất hằng ngày được **lấy mẫu lại 2.000 lần theo từng khối 20 phiên liên tiếp** (block bootstrap; lấy theo khối để giữ tính phụ thuộc giữa các phiên gần nhau). Mỗi lần lấy mẫu, chiến lược và mua và giữ dùng **chung các phiên**, rồi tính chênh lệch Sharpe.
+
+Bảng dưới ghi **chênh lệch Sharpe (chiến lược - mua và giữ)** và khoảng tin cậy 95%:
+- **▲** khoảng tin cậy nằm hoàn toàn trên 0: tốt hơn mua và giữ có ý nghĩa thống kê.
+- **▼** khoảng tin cậy nằm hoàn toàn dưới 0: kém hơn có ý nghĩa thống kê.
+- Không ký hiệu: không phân biệt được với mua và giữ.
+
+Học sâu lấy trung bình Sharpe của 3 seed, khớp với bảng ở mục 4.
+""")
+C("""
+ci, sig = {}, {}
+for s in SYMBOLS:
+    r = res[s]
+    rf = ev.load_rf(r["dates"])
+    base = ev.strategy_returns(r["y"], r["prev"] + 1, r["prev"], rf)[0] - rf
+    for m in STRAT[:-1]:
+        ex = [ev.strategy_returns(r["y"], q, r["prev"], rf)[0] - rf for q in r["runs"][m]]
+        if all(np.allclose(e, base) for e in ex):
+            ci.setdefault(s, {})[m], sig.setdefault(s, {})[m] = "= mua và giữ", 0
+            continue
+        d, lo, hi, _ = ev.sharpe_diff_ci(ex, base)
+        mark = "▲" if lo > 0 else "▼" if hi < 0 else ""
+        ci.setdefault(s, {})[m] = f"{d:+.2f} [{lo:+.2f}; {hi:+.2f}] {mark}".strip()
+        sig.setdefault(s, {})[m] = 1 if lo > 0 else -1 if hi < 0 else 0
+ci, sig = pd.DataFrame(ci).loc[STRAT[:-1]], pd.DataFrame(sig).loc[STRAT[:-1]]
+ci["Tốt hơn (▲)"] = (sig > 0).sum(axis=1)
+ci["Kém hơn (▼)"] = (sig < 0).sum(axis=1)
+ci
+""")
+M("""
+### 4.3 Giá trị danh mục theo thời gian
 Chọn mã ở biến `MA_XEM` (mục 2.5). Học sâu dùng seed 0.
 """)
 C("""

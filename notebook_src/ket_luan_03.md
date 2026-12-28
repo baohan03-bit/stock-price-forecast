@@ -11,9 +11,9 @@
 5. Học sâu huấn luyện lâu nhất: LSTM 612 giây, Hybrid 355 giây, GRU 146 giây, tức gấp 13-57 lần XGBoost (11 giây) và 68-280 lần ARIMA (2 giây). Thời gian dự báo của mọi mô hình đều dưới 2,1 giây cho cả tập kiểm tra.
 
 ### Hiệu quả đầu tư (mục 4, sau phí 0,15%)
-6. **VN-Index:** XGBoost (Sharpe 0,91) và Prophet (0,66) cao hơn mua và giữ (0,55). Đây là mã duy nhất có tự tương quan lợi suất đáng kể (mục 3.4 của notebook 01).
+6. **VN-Index:** XGBoost (Sharpe 0,91) và Prophet (0,66) cao hơn mua và giữ (0,55). Đây là mã duy nhất có tự tương quan lợi suất đáng kể (mục 3.4 của notebook 01). Tuy vậy, khoảng tin cậy 95% của chênh lệch Sharpe vẫn chứa 0 (XGBoost: +0,36, từ -0,43 đến +1,24; mục 4.2), nên **chưa thể loại trừ khả năng do may mắn**.
 7. **Cổ phiếu:** giai đoạn kiểm tra 01/2024-12/2026 bất lợi cho mua và giữ (FPT -27%, VCB -22%, HPG -3%, VNM gần 0%). Một số chiến lược "thắng" mua và giữ chủ yếu vì đứng ngoài thị trường nhiều hơn; ví dụ LSTM chỉ nắm giữ FPT 7% số phiên. Không chiến lược nào có Sharpe vượt 0,12 trên cổ phiếu.
-8. **Không mô hình nào thắng mua và giữ ổn định trên cả 5 mã.** Prophet thắng nhiều nhất (Sharpe cao hơn ở 3/5 mã). Prophet và LSTM có mức sụt giảm tối đa nhỏ hơn mua và giữ ở cả 5 mã, chủ yếu nhờ thời gian giữ trái phiếu.
+8. **Không mô hình nào thắng mua và giữ ổn định trên cả 5 mã.** Prophet thắng nhiều nhất (Sharpe cao hơn ở 3/5 mã). Kiểm định bootstrap (mục 4.2) cho thấy **không chiến lược nào tốt hơn mua và giữ có ý nghĩa thống kê** ở bất kỳ mã nào; ngược lại, Moving Average, Gaussian Process, ARIMA, Decision Tree và XGBoost kém hơn có ý nghĩa ở một số mã. Prophet và LSTM có mức sụt giảm tối đa nhỏ hơn mua và giữ ở cả 5 mã, chủ yếu nhờ thời gian giữ trái phiếu.
 9. Trước phí, nhiều mô hình có Sharpe cao hơn đáng kể. Các mô hình đổi trạng thái hàng trăm lần (ARIMA, Gaussian Process, Moving Average) mất gần hết lợi thế vì phí giao dịch.
 
 ### Bản cải tiến dùng trên web (mục 6)
@@ -27,7 +27,7 @@
 - Kết quả phù hợp với **giả thuyết thị trường hiệu quả dạng yếu**: giá quá khứ gần như không giúp dự báo giá tương lai tốt hơn Naive, ở cả tầm 1 phiên lẫn 10-30 ngày.
 - **Mô hình phức tạp hơn không cho kết quả tốt hơn.** Học sâu bản dự báo giá sai số lớn nhất vì khó dự báo vùng giá chưa gặp trong tập train; khi sửa cách dự báo, học sâu chỉ đạt mức của Naive và ARIMA với chi phí tính toán lớn hơn nhiều.
 - Giá trị thực tế của web app nằm ở **quy trình kiểm tra minh bạch**: mọi mô hình được kiểm tra trên cùng tập dữ liệu chưa thấy và so với Naive, nên người dùng thấy rõ mô hình tốt nhất hơn Naive bao nhiêu (thường dưới 1-2%).
-- Lợi thế có thể khai thác xuất hiện ở VN-Index (backtest mục 4, Prophet ở mục 6), nhưng cần kiểm chứng thêm trên giai đoạn khác trước khi tin.
+- Dấu hiệu lợi thế duy nhất xuất hiện ở VN-Index (backtest mục 4, Prophet ở mục 6), nhưng chưa đủ ý nghĩa thống kê (mục 4.2); cần kiểm chứng trên giai đoạn khác trước khi tin.
 
 **Hạn chế:**
 - Giai đoạn kiểm tra ngắn (khoảng 3 năm) và khác nhau giữa VN-Index (từ 05/2023) và cổ phiếu (từ 01/2024).

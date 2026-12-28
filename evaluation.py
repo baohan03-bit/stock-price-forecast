@@ -53,13 +53,19 @@ def sharpe(excess):
     return np.mean(excess) / sd * np.sqrt(DAYS) if sd > 0 else np.nan
 
 
-def backtest(y, pred, prev, rf, cost=COST):
-    """Dự báo tăng (pred > prev) thì nắm giữ tài sản trong phiên kế tiếp,
-    ngược lại giữ TPCP. Mua và giữ tương đương pred = prev + 1."""
+def strategy_returns(y, pred, prev, rf, cost=COST):
+    """Lợi suất từng phiên (sau phí) của chiến lược: dự báo tăng (pred > prev) thì
+    nắm giữ tài sản trong phiên kế tiếp, ngược lại giữ TPCP.
+    Trả về (lợi suất ròng, vị thế, số lần giao dịch mỗi phiên)."""
     y, pred, prev, rf = map(np.asarray, (y, pred, prev, rf))
     pos = (pred > prev).astype(float)
     trades = np.abs(np.diff(pos, prepend=0))
-    net = pos * (y / prev - 1) + (1 - pos) * rf - cost * trades
+    return pos * (y / prev - 1) + (1 - pos) * rf - cost * trades, pos, trades
+
+
+def backtest(y, pred, prev, rf, cost=COST):
+    """Chỉ số của chiến lược theo dự báo. Mua và giữ tương đương pred = prev + 1."""
+    net, pos, trades = strategy_returns(y, pred, prev, rf, cost)
     wealth = np.r_[1, np.cumprod(1 + net)]
     return {"Sharpe": sharpe(net - rf),
             "Tổng lợi nhuận (%)": (wealth[-1] - 1) * 100,
@@ -71,10 +77,43 @@ def backtest(y, pred, prev, rf, cost=COST):
 
 def wealth_curve(y, pred, prev, rf, cost=COST):
     """Giá trị danh mục theo thời gian (bắt đầu = 1) của chiến lược trên."""
-    y, pred, prev, rf = map(np.asarray, (y, pred, prev, rf))
-    pos = (pred > prev).astype(float)
-    net = pos * (y / prev - 1) + (1 - pos) * rf - cost * np.abs(np.diff(pos, prepend=0))
-    return np.cumprod(1 + net)
+    return np.cumprod(1 + strategy_returns(y, pred, prev, rf, cost)[0])
+
+
+# ------------------------------------------- Sharpe có khác mua và giữ thật không?
+BOOT = 2000                 # số lần lấy mẫu lại
+BLOCK = 20                  # độ dài khối (phiên), giữ tính phụ thuộc giữa các phiên gần nhau
+
+
+def block_bootstrap_index(n, n_boot=BOOT, block=BLOCK, seed=0):
+    """Chỉ số lấy mẫu lại theo khối liên tiếp, nối vòng (circular block bootstrap):
+    mỗi dòng là một chuỗi n phiên ghép từ các khối `block` phiên chọn ngẫu nhiên."""
+    rng = np.random.default_rng(seed)
+    k = -(-n // block)
+    starts = rng.integers(0, n, size=(n_boot, k))
+    return ((starts[:, :, None] + np.arange(block)) % n).reshape(n_boot, -1)[:, :n]
+
+
+def _sharpe_rows(x):
+    sd = x.std(axis=-1, ddof=1)
+    with np.errstate(divide="ignore", invalid="ignore"):
+        return np.where(sd > 0, x.mean(axis=-1) / sd * np.sqrt(DAYS), np.nan)
+
+
+def sharpe_diff_ci(excess_runs, excess_base, level=0.95, **kw):
+    """Khoảng tin cậy của chênh lệch Sharpe (chiến lược - mốc) bằng bootstrap theo
+    khối, ghép cặp: mỗi lần lấy mẫu, chiến lược và mốc dùng chung các phiên.
+    excess_runs: danh sách chuỗi lợi suất vượt trội của từng seed (lấy trung bình
+    Sharpe các seed, khớp với bảng backtest). Trả về (chênh lệch, cận dưới, cận trên,
+    tỷ lệ lần lấy mẫu chiến lược không hơn mốc)."""
+    base = np.asarray(excess_base)
+    idx = block_bootstrap_index(len(base), **kw)
+    runs = np.stack([np.asarray(r) for r in excess_runs])
+    point = np.mean([sharpe(r) for r in runs]) - sharpe(base)
+    boot = _sharpe_rows(runs[:, idx]).mean(axis=0) - _sharpe_rows(base[idx])
+    q = (1 - level) / 2
+    lo, hi = np.nanquantile(boot, [q, 1 - q])
+    return point, lo, hi, np.mean(boot <= 0)
 
 
 # ------------------------------------------------- Đọc kết quả đã huấn luyện
