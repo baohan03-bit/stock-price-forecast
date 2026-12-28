@@ -22,6 +22,7 @@
 12. **Khi dự báo xa hơn:** ARIMA giữ ngang Naive ở mọi tầm (1,000); Moving Average, Prophet và học sâu kém Naive 0-2%; Decision Tree, XGBoost và Gaussian Process kém dần nhanh vì sai số cuốn chiếu tích lũy (ở 20 phiên: 1,11 / 1,18 / 1,22 lần Naive).
 13. **Mô hình tốt nhất khác nhau theo mã và tầm dự báo:** Prophet tốt nhất ở VN-Index và VNM cho mọi tầm từ 7 phiên (VNM 20 phiên: 0,978 lần Naive, mức hơn Naive lớn nhất); ARIMA ở FPT; mức hơn Naive của mô hình tốt nhất không quá khoảng 2%. Vì vậy web chọn mô hình riêng cho từng mã và từng tầm thay vì cố định một mô hình.
 14. **Khoảng dự báo 95% phải co giãn theo độ biến động mới đáng tin:** nếu dùng phân vị sai số thô, giá thật chỉ nằm trong khoảng 86-88% số lần khi kiểm tra ngoài mẫu (VN-Index 30 ngày: 73%), vì độ biến động của thị trường thay đổi theo thời gian. Khi chia sai số cho độ biến động 60 phiên gần nhất, độ phủ đạt 94,4-96,1% (thấp nhất 91,7%), đổi lại khoảng rộng hơn khoảng 1,5 lần. Web dùng cách thứ hai.
+15. **Kết luận về học sâu không phụ thuộc vào seed** (mục 6.5): chạy thêm 2 seed, tỷ lệ RMSE so với Naive gần như không đổi (độ lệch chuẩn giữa các seed 0,001-0,014). Không trường hợp nào (3 mô hình × 3 seed × 5 mã × 4 tầm) tốt hơn Naive có ý nghĩa thống kê; ở tầm 20-30 ngày có 2-3 trên 15 trường hợp kém hơn có ý nghĩa. Lấy trung bình dự báo của 3 seed cũng không cải thiện (0,998-1,022 lần Naive), nên web dùng 1 seed là đủ.
 
 ### Kết luận chung
 - Kết quả phù hợp với **giả thuyết thị trường hiệu quả dạng yếu**: giá quá khứ gần như không giúp dự báo giá tương lai tốt hơn Naive, ở cả tầm 1 phiên lẫn 10-30 ngày.
@@ -32,7 +33,7 @@
 **Hạn chế:**
 - Giai đoạn kiểm tra ngắn (khoảng 3 năm) và khác nhau giữa VN-Index (từ 05/2023) và cổ phiếu (từ 01/2024).
 - Chỉ dùng dữ liệu giá và khối lượng.
-- Học sâu ở mục 1-5 dùng thiết lập cố định; bản ở mục 6 chỉ chạy 1 seed nên kết quả từng mã có thể dao động.
+- Học sâu ở mục 1-5 dùng thiết lập cố định, chưa tối ưu siêu tham số; bản ở mục 6 chưa thử kiến trúc khác ngoài 3 kiến trúc tham khảo bài báo.
 - Khoảng dự báo chỉ được kiểm tra ở phiên cuối mỗi tầm và trên một lần chia nửa tập kiểm tra (mục 6.4).
 - Backtest bỏ qua thuế, quy định T+2.5 và biên độ giá.
 - Thử nhiều mô hình làm tăng khả năng một mô hình thắng do may mắn.

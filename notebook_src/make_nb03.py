@@ -365,6 +365,49 @@ for title, t in [("Độ phủ (%), mục tiêu 95%", cov), ("Độ rộng trung
     t.loc["Trung bình"] = t.mean()
     display(Markdown(f"**{title}**")); display(t.style.format("{:.1f}"))
 """)
+M("""
+### 6.5 Độ ổn định của học sâu theo seed
+Các mục trên chạy học sâu với 1 seed (như trên web). Ở đây chạy thêm seed 1 và 2 (`python run_web_eval.py --seeds 1 2`) để xem kết luận "học sâu bản mới ngang Naive" có phụ thuộc vào may rủi khi khởi tạo trọng số không. Cột **Ensemble** lấy trung bình dự báo của 3 seed.
+
+**RMSE so với Naive, trung bình 5 mã**
+""")
+C("""
+from selection import dm_vs_benchmark
+
+def ratio(P, Y, naive, h):
+    ok = ~np.isnan(Y[:, :h])
+    return np.sqrt(np.mean((Y[:, :h] - P[:, :h])[ok] ** 2) / np.mean((Y[:, :h] - naive[:, :h])[ok] ** 2))
+
+seed_rows, dm_rows = [], []
+for s in SYMBOLS:
+    w = web[s]
+    Y, naive = w["Y"], w["res"].runs["Naive"]["test"]
+    seeds = [w["res"]] + [load_result(web_path(s, k)) for k in (1, 2)]
+    for m in DEEP:
+        Ps = [r.runs[m]["test"] for r in seeds]
+        ens = np.mean(Ps, axis=0)
+        for k, h in H.items():
+            rs = [ratio(P, Y, naive, h) for P in Ps]
+            seed_rows.append({"Mô hình": m, "Tầm": k, "Mã": s, **{f"Seed {i}": v for i, v in enumerate(rs)},
+                              "Độ lệch giữa seed": np.std(rs, ddof=1), "Ensemble": ratio(ens, Y, naive, h)})
+            for i, P in enumerate(Ps):
+                d, p = dm_vs_benchmark(P, naive, Y, h)
+                dm_rows.append({"Mô hình": m, "Tầm": k, "Tốt hơn": d < 0 and p < 0.05,
+                                "Kém hơn": d > 0 and p < 0.05})
+sr = pd.DataFrame(seed_rows)
+cols = ["Seed 0", "Seed 1", "Seed 2", "Độ lệch giữa seed", "Ensemble"]
+tab = sr.groupby(["Mô hình", "Tầm"], sort=False)[cols].mean()
+tab = tab.reindex(pd.MultiIndex.from_product([DEEP, list(H)]))
+tab.style.format("{:.3f}").format("{:.4f}", subset=["Độ lệch giữa seed"])
+""")
+M("""
+**Số trường hợp khác Naive có ý nghĩa thống kê** (kiểm định Diebold-Mariano, p < 0,05), trên 15 trường hợp mỗi ô (3 seed × 5 mã):
+""")
+C("""
+dr = pd.DataFrame(dm_rows)
+cnt = dr.groupby(["Mô hình", "Tầm"], sort=False)[["Tốt hơn", "Kém hơn"]].sum().astype(int)
+cnt.reindex(pd.MultiIndex.from_product([DEEP, list(H)]))
+""")
 if concl.exists():
     M(concl.read_text(encoding="utf-8-sig"))
 nbf.write(nb, sys.argv[1])

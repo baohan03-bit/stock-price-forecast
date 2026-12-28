@@ -102,11 +102,12 @@ def run_symbol(symbol, models=None, progress=None, use_cache=True):
                       models, progress, path)
 
 
-def run_models(res, models=None, progress=None, path=None):
+def run_models(res, models=None, progress=None, path=None, registry=None):
     """Huấn luyện, kiểm tra và dự báo các mô hình chưa có trong res.runs;
-    lưu vào `path` sau mỗi mô hình (nếu có)."""
+    lưu vào `path` sau mỗi mô hình (nếu có). registry: tên -> hàm tạo mô hình
+    (mặc định web_models())."""
     df = res.df
-    registry = web_models()
+    registry = registry or web_models()
     todo = [m for m in (models or list(registry)) if m not in res.runs]
     S = len(res.future_dates)
     dates = df.index.append(res.future_dates)

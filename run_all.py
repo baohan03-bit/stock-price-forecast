@@ -24,5 +24,5 @@ if __name__ == "__main__":
     data_loader.download_rf()
     run_classic.main(symbols)
     ok = train_deep.main(symbols)
-    run_web_eval.main(symbols)
+    run_web_eval.main(symbols, seeds=(0, 1, 2))
     sys.exit(0 if ok else 1)
