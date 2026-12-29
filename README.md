@@ -12,6 +12,21 @@ Chạy trên máy:
 .venv\Scripts\streamlit.exe run app.py
 ```
 
+```mermaid
+flowchart LR
+    A[Nhập mã] --> B["Tải giá<br/>Entrade / VNDirect"]
+    B --> C{"Đủ 500 phiên<br/>và còn giao dịch?"}
+    C -- không --> X[Báo lỗi]
+    C -- có --> D["Chia 80% huấn luyện<br/>20% kiểm tra"]
+    D --> E["Huấn luyện 10 mô hình<br/>(Naive làm mốc)"]
+    E --> F["Dự báo đường giá<br/>tại mỗi điểm cắt"]
+    F --> G["Chọn tầm<br/>10 / 20 / 30 ngày"]
+    G --> H["RMSE, kiểm định DM<br/>chọn mô hình tốt nhất"]
+    H --> I["Dự báo tương lai<br/>+ khoảng 95%"]
+```
+
+Kết quả huấn luyện được lưu ở `cache/` theo mã và ngày dữ liệu, nên đổi tầm dự báo hay chạy lại cùng mã trong ngày không phải huấn luyện lại.
+
 | File | Nội dung |
 |---|---|
 | `app.py` | Giao diện Streamlit: 3 tab Dữ liệu, So sánh mô hình, Dự báo |

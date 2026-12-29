@@ -28,7 +28,16 @@ with st.sidebar:
     symbol = st.text_input("Mã cổ phiếu hoặc chỉ số", "FPT",
                            help="Cổ phiếu sàn HOSE, HNX, UPCoM (VD: FPT, SHS, BSR) "
                                 "hoặc chỉ số VNINDEX, VN30, HNX, UPCOM").strip().upper()
-    chosen = st.multiselect("Mô hình", MODELS, default=MODELS)
+    preset = st.radio("Bộ mô hình", ["Tất cả", "Nhanh", "Tự chọn"], horizontal=True,
+                      key="preset", help="Nhanh = bỏ 3 mô hình học sâu, chạy dưới 1 phút")
+    if preset == "Tất cả":
+        chosen = MODELS
+    elif preset == "Nhanh":
+        chosen = [m for m in MODELS if m not in DEEP]
+    else:
+        chosen = st.multiselect("Mô hình", MODELS, default=MODELS)
+    if preset != "Tự chọn":
+        st.caption(", ".join(chosen))
     st.caption("Naive (giá ngày mai = giá hôm nay) luôn được chạy làm mốc so sánh. "
                "Mỗi mô hình học sâu mất khoảng 1-5 phút; kết quả được lưu lại nên "
                "chạy lại cùng mã trong ngày sẽ có ngay.")
@@ -77,7 +86,7 @@ Y = actual_paths(close, res.origins, len(res.future_dates))
 
 st.title(f"📈 {res.symbol}")
 horizon = st.radio("Tầm dự báo", HORIZONS, format_func=lambda d: f"{d} ngày",
-                   horizontal=True, index=0)
+                   horizontal=True, index=0, key="horizon")
 h = res.steps[horizon]
 tab = comparison(runs, Y, base, h)
 best = best_model(tab) if len(tab) > 1 else BENCHMARK
@@ -94,6 +103,15 @@ k2.metric("Mô hình tốt nhất", best)
 k3.metric(f"Dự báo {fut_dates[-1]:%d/%m/%Y}", f"{path[-1]:,.2f}", f"{change:+.2%}")
 k4.metric("Khoảng 95%", f"{path[-1] * np.exp(lo_q[-1]):,.2f} – "
                         f"{path[-1] * np.exp(hi_q[-1]):,.2f}")
+
+# Cổ phiếu ít thanh khoản: giá hay đứng yên, nhiều phiên không có giao dịch
+recent = df.tail(250)
+flat = (recent["Close"].diff().iloc[1:] == 0).mean()
+no_trade = (recent["Volume"] == 0).mean()
+if flat > 0.2 or no_trade > 0.05:
+    st.warning(f"⚠️ **{res.symbol} ít thanh khoản:** trong 250 phiên gần nhất có {flat:.0%} "
+               f"phiên giá không đổi và {no_trade:.0%} phiên không có giao dịch. Giá thay "
+               "đổi thất thường nên dự báo kém tin cậy hơn các mã giao dịch sôi động.")
 
 t_data, t_cmp, t_fc = st.tabs(["① Dữ liệu", "② So sánh mô hình", "③ Dự báo"])
 

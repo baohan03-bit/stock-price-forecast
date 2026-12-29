@@ -71,7 +71,8 @@ def download(symbol, save=True):
             except Exception:
                 continue
         if not found:
-            raise ValueError(f"Không tìm thấy dữ liệu cho mã {symbol}")
+            raise ValueError(f"Không tìm thấy dữ liệu cho mã {symbol}. Hãy kiểm tra lại mã; "
+                             "mã cũng có thể đã hủy niêm yết.")
         df = max(found, key=lambda d: d.index[-1])       # max giữ phần tử đầu khi hòa
     now = pd.Timestamp.now(tz="Asia/Ho_Chi_Minh").tz_localize(None)
     if now.hour < 15:                       # phiên hôm nay chưa đóng cửa
