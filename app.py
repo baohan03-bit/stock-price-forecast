@@ -118,6 +118,16 @@ if failed:
     st.warning("⚠️ Một số mô hình bị lỗi khi chạy nên đã bỏ qua: **"
                + ", ".join(failed) + "**. Các mô hình còn lại vẫn dùng bình thường.")
     with st.expander("Chi tiết lỗi"):
+        import platform
+        from importlib.metadata import PackageNotFoundError, version
+
+        def ver(pkg):
+            try:
+                return version(pkg)
+            except PackageNotFoundError:
+                return "chưa cài"
+        st.caption(f"Python {platform.python_version()}, tensorflow-cpu {ver('tensorflow-cpu')}, "
+                   f"keras {ver('keras')}, numpy {ver('numpy')}")
         for k, v in failed.items():
             st.code(f"{k}: {v}", language=None)
 
