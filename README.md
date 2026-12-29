@@ -20,8 +20,9 @@ flowchart LR
     C -- có --> D["Chia 80% huấn luyện<br/>20% kiểm tra"]
     D --> E["Huấn luyện 10 mô hình<br/>(Naive làm mốc)"]
     E --> F["Dự báo đường giá 30 ngày<br/>tại mỗi điểm cắt"]
-    F --> G["RMSE, kiểm định DM<br/>chọn mô hình tốt nhất"]
-    G --> H["Chọn tầm<br/>10 / 20 / 30 ngày"]
+    F --> G["RMSE, kiểm định DM<br/>gợi ý 3 mô hình tốt nhất"]
+    G --> G2["Người dùng<br/>chọn mô hình"]
+    G2 --> H["Người dùng chọn tầm<br/>10 / 20 / 30 ngày"]
     H --> I["Dự báo tương lai<br/>+ khoảng 95%"]
 ```
 
@@ -35,7 +36,7 @@ Kết quả huấn luyện được lưu ở `cache/` theo mã và ngày dữ li
 | `trading_calendar.py` | Phiên giao dịch tương lai (bỏ cuối tuần, ngày lễ Việt Nam) |
 | `web/charts.py` | Biểu đồ plotly |
 
-Cách kiểm tra trên web: mỗi phiên của tập kiểm tra (20% cuối) là một điểm cắt; mô hình chỉ dùng dữ liệu đến điểm cắt để dự báo đường giá các phiên tiếp theo, rồi so với giá thật. 10/20/30 ngày lịch được đổi ra số phiên giao dịch tương ứng. Mô hình tốt nhất là mô hình có RMSE thấp nhất trên cả đường dự báo 30 ngày (Naive chỉ làm mốc), chọn một lần cho mọi tầm; tầm 10/20/30 ngày người dùng chọn sau chỉ quyết định dự báo bao xa. Tab So sánh có thêm bảng RMSE/Naive theo từng tầm để tham khảo.
+Cách kiểm tra trên web: mỗi phiên của tập kiểm tra (20% cuối) là một điểm cắt; mô hình chỉ dùng dữ liệu đến điểm cắt để dự báo đường giá các phiên tiếp theo, rồi so với giá thật. 10/20/30 ngày lịch được đổi ra số phiên giao dịch tương ứng. Mô hình tốt nhất là mô hình có RMSE thấp nhất trên cả đường dự báo 30 ngày (Naive chỉ làm mốc), chọn một lần cho mọi tầm. Tab Dự báo gợi ý 3 mô hình có sai số thấp nhất để người dùng chọn (vẫn chọn được mô hình khác), sau đó người dùng chọn tầm 10/20/30 ngày. Tab So sánh có thêm bảng RMSE/Naive theo từng tầm để tham khảo.
 
 Khác với notebook (dự báo 1 phiên): học sâu dự báo log-return OHLC, dừng sớm (tối đa 30 epoch, patience 3, 10% cuối tập huấn luyện làm validation), 1 seed, batch 64; Decision Tree, XGBoost, Gaussian Process chỉ dùng đặc trưng tính từ giá đóng cửa để dự báo cuốn chiếu được nhiều phiên.
 

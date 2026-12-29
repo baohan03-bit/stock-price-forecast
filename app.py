@@ -58,6 +58,8 @@ if clicked:
         try:
             res = run_symbol(symbol, [BENCHMARK] + chosen, progress=progress)
             st.session_state.update(res=res, models=[BENCHMARK] + chosen)
+            for key in ("pick", "pick_other"):       # mã mới: quay về gợi ý hạng 1
+                st.session_state.pop(key, None)
         except ValueError as e:
             st.error(str(e))
         except Exception as e:                       # lỗi mạng, nguồn dữ liệu...
@@ -90,9 +92,9 @@ H_MAX = max(HORIZONS)
 h_all = res.steps[H_MAX]
 tab = comparison(runs, Y, base, h_all)
 best = best_model(tab) if len(tab) > 1 else BENCHMARK
+ranking = tab.drop(index=BENCHMARK, errors="ignore")["RMSE"].sort_values().index.tolist()
+top3 = ranking[:3]
 vol = volatility(close)
-z_lo, z_hi = interval(runs[best]["test"], Y, vol[res.origins], h_all)
-lo_all, hi_all = z_lo * vol[-1], z_hi * vol[-1]      # theo độ biến động hiện tại
 
 st.title(f"📈 {res.symbol}")
 k1, k2, k3 = st.columns(3)
@@ -206,22 +208,48 @@ with t_cmp:
 
 # --------------------------------------------------------------- ③ Dự báo
 with t_fc:
+    # Bước 1: người dùng chọn mô hình trong 3 gợi ý (hoặc mô hình khác)
+    st.subheader("Bước 1: Chọn mô hình")
+    st.caption(f"3 mô hình có sai số thấp nhất trên đường dự báo {H_MAX} ngày "
+               "(xem chi tiết ở tab So sánh mô hình).")
+    rest = [k for k in names if k not in top3]
+    other = "Mô hình khác..."
+
+    def label(k):
+        if k == other:
+            return other
+        medal = ["🥇", "🥈", "🥉"][top3.index(k)]
+        return f"{medal} {k}  (RMSE/Naive {tab.loc[k, 'RMSE / Naive']:.3f})"
+
+    pick = st.radio("Mô hình dùng để dự báo", top3 + ([other] if rest else []),
+                    format_func=label, key="pick", label_visibility="collapsed")
+    if pick == other:
+        pick = st.selectbox("Chọn mô hình", rest, key="pick_other")
+    if pick != best:
+        st.caption(f"Lưu ý: {pick} không phải mô hình có sai số thấp nhất ({best}).")
+
+    # Bước 2: chọn số ngày dự báo
+    st.subheader("Bước 2: Chọn số ngày dự báo")
     horizon = st.radio("Tầm dự báo", HORIZONS, format_func=lambda d: f"{d} ngày",
-                       horizontal=True, index=0, key="horizon")
+                       horizontal=True, index=0, key="horizon",
+                       label_visibility="collapsed")
     h = res.steps[horizon]
     fut_dates = res.future_dates[:h]
-    path = runs[best]["future"][:h]
-    lo_q, hi_q = lo_all[:h], hi_all[:h]
+    path = runs[pick]["future"][:h]
+    z_lo, z_hi = interval(runs[pick]["test"], Y, vol[res.origins], h)
+    lo_q, hi_q = z_lo * vol[-1], z_hi * vol[-1]      # theo độ biến động hiện tại
+
+    st.subheader("Kết quả")
     change = path[-1] / close[-1] - 1
     f1, f2 = st.columns(2)
     f1.metric(f"Dự báo {fut_dates[-1]:%d/%m/%Y}", f"{path[-1]:,.2f}", f"{change:+.2%}")
     f2.metric("Khoảng 95%", f"{path[-1] * np.exp(lo_q[-1]):,.2f} – "
                             f"{path[-1] * np.exp(hi_q[-1]):,.2f}")
     st.markdown(f"Dự báo **{h} phiên** giao dịch trong **{horizon} ngày** tới "
-                f"({fut_dates[0]:%d/%m/%Y} – {fut_dates[-1]:%d/%m/%Y}) bằng **{best}**.")
+                f"({fut_dates[0]:%d/%m/%Y} – {fut_dates[-1]:%d/%m/%Y}) bằng **{pick}**.")
     others = st.multiselect("So sánh thêm mô hình (tối đa 3)",
-                            [k for k in names if k != best], max_selections=3)
-    st.plotly_chart(charts.forecast(df, fut_dates, best, path, path * np.exp(lo_q),
+                            [k for k in names if k != pick], max_selections=3)
+    st.plotly_chart(charts.forecast(df, fut_dates, pick, path, path * np.exp(lo_q),
                                     path * np.exp(hi_q),
                                     {k: runs[k]["future"][:h] for k in others}),
                     width="stretch")
@@ -233,7 +261,7 @@ with t_fc:
     st.dataframe(out.style.format({c: "{:,.2f}" for c in out.columns[1:]})
                  .format({"Ngày": "{:%d/%m/%Y}"}), hide_index=True, width="stretch")
     st.download_button("Tải bảng dự báo (CSV)", out.to_csv(index=False).encode("utf-8-sig"),
-                       f"du_bao_{res.symbol}_{horizon}ngay.csv", "text/csv")
+                       f"du_bao_{res.symbol}_{pick}_{horizon}ngay.csv", "text/csv")
     st.caption("Khoảng 95% ước lượng từ sai số thực tế của mô hình trên tập kiểm tra, "
                "co giãn theo độ biến động 60 phiên gần nhất: thị trường càng biến động, "
                "khoảng càng rộng. Kiểm tra ngoài mẫu trên 5 mã: giá thật nằm trong "
