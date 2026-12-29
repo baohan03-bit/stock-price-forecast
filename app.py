@@ -84,25 +84,22 @@ df, close = res.df, res.df["Close"].to_numpy()
 base = close[res.origins]
 Y = actual_paths(close, res.origins, len(res.future_dates))
 
-st.title(f"📈 {res.symbol}")
-horizon = st.radio("Tầm dự báo", HORIZONS, format_func=lambda d: f"{d} ngày",
-                   horizontal=True, index=0, key="horizon")
-h = res.steps[horizon]
-tab = comparison(runs, Y, base, h)
+# Bước 1: chọn mô hình tốt nhất trên cả đường dự báo dài nhất (30 ngày),
+# không phụ thuộc tầm dự báo người dùng chọn sau đó.
+H_MAX = max(HORIZONS)
+h_all = res.steps[H_MAX]
+tab = comparison(runs, Y, base, h_all)
 best = best_model(tab) if len(tab) > 1 else BENCHMARK
-fut_dates = res.future_dates[:h]
-path = runs[best]["future"][:h]
 vol = volatility(close)
-z_lo, z_hi = interval(runs[best]["test"], Y, vol[res.origins], h)
-lo_q, hi_q = z_lo * vol[-1], z_hi * vol[-1]          # theo độ biến động hiện tại
-change = path[-1] / close[-1] - 1
+z_lo, z_hi = interval(runs[best]["test"], Y, vol[res.origins], h_all)
+lo_all, hi_all = z_lo * vol[-1], z_hi * vol[-1]      # theo độ biến động hiện tại
 
-k1, k2, k3, k4 = st.columns(4)
+st.title(f"📈 {res.symbol}")
+k1, k2, k3 = st.columns(3)
 k1.metric(f"Giá đóng cửa {df.index[-1]:%d/%m/%Y}", f"{close[-1]:,.2f}")
 k2.metric("Mô hình tốt nhất", best)
-k3.metric(f"Dự báo {fut_dates[-1]:%d/%m/%Y}", f"{path[-1]:,.2f}", f"{change:+.2%}")
-k4.metric("Khoảng 95%", f"{path[-1] * np.exp(lo_q[-1]):,.2f} – "
-                        f"{path[-1] * np.exp(hi_q[-1]):,.2f}")
+k3.metric("RMSE so với Naive", f"{tab.loc[best, 'RMSE / Naive']:.3f}" if best != BENCHMARK
+          else "-", help=f"Trên cả đường dự báo {H_MAX} ngày ({h_all} phiên); < 1 là tốt hơn")
 
 # Cổ phiếu ít thanh khoản: giá hay đứng yên, nhiều phiên không có giao dịch
 recent = df.tail(250)
@@ -158,11 +155,11 @@ with t_cmp:
         signif = (" Kiểm định Diebold-Mariano: khác biệt **không có ý nghĩa thống kê** "
                   f"(p = {pv} ≥ 0,05), tức chưa đủ bằng chứng là tốt hơn dự báo "
                   "\"giá giữ nguyên\".")
-    st.info(f"Tầm **{horizon} ngày** = **{h} phiên** giao dịch. Mô hình tốt nhất: "
-            f"**{best}**, {verdict}.{signif}")
+    st.info(f"Mô hình tốt nhất: **{best}**, chọn theo RMSE trên cả đường dự báo "
+            f"**{H_MAX} ngày** ({h_all} phiên giao dịch), {verdict}.{signif}")
     st.caption(
         f"Cách kiểm tra: mỗi phiên trong tập kiểm tra ({len(res.origins):,} phiên) là một "
-        f"điểm cắt. Mô hình chỉ dùng dữ liệu đến điểm cắt để dự báo {h} phiên tiếp theo, "
+        f"điểm cắt. Mô hình chỉ dùng dữ liệu đến điểm cắt để dự báo {h_all} phiên tiếp theo, "
         "rồi so với giá thật. Tham số chỉ ước lượng trên tập huấn luyện. "
         "Cột DM: âm là sai số thấp hơn Naive; p < 0,05 là khác biệt có ý nghĩa thống kê.")
     show = tab.sort_values("RMSE").copy()
@@ -178,12 +175,23 @@ with t_cmp:
         st.plotly_chart(charts.bars(tab["RMSE / Naive"], "RMSE so với Naive (< 1 là tốt hơn)",
                                     highlight=best, ref=1.0), width="stretch")
     with b:
-        rmse_step = {k: np.sqrt(np.nanmean((Y[:, :h] - r["test"][:, :h]) ** 2, axis=0))
+        rmse_step = {k: np.sqrt(np.nanmean((Y[:, :h_all] - r["test"][:, :h_all]) ** 2,
+                                           axis=0))
                      for k, r in runs.items()}
         st.plotly_chart(charts.error_by_step(rmse_step, best), width="stretch")
     st.plotly_chart(charts.bars(tab["Train (giây)"].clip(lower=0.001),
                                 "Thời gian huấn luyện (giây, thang log)", highlight=best,
                                 fmt=",.1f", log=True), width="stretch")
+
+    st.subheader("RMSE so với Naive theo từng tầm")
+    st.caption("Tham khảo: mô hình tốt nhất đã chọn ở trên được dùng cho mọi tầm.")
+    by_h = pd.DataFrame({f"{d} ngày ({res.steps[d]} phiên)":
+                         comparison(runs, Y, base, res.steps[d])["RMSE / Naive"]
+                         for d in HORIZONS}).drop(index=BENCHMARK, errors="ignore")
+    st.dataframe(by_h.loc[tab.drop(index=BENCHMARK, errors="ignore")["RMSE"]
+                          .sort_values().index].style.format("{:,.3f}")
+                 .apply(lambda r: ["background-color: #fde3d6" if r.name == best else ""]
+                        * len(r), axis=1), width="stretch")
 
     st.subheader("Hiệu quả đầu tư theo dự báo")
     st.caption("Mỗi phiên: nếu mô hình dự báo giá phiên tới tăng thì nắm giữ cổ phiếu, "
@@ -198,6 +206,17 @@ with t_cmp:
 
 # --------------------------------------------------------------- ③ Dự báo
 with t_fc:
+    horizon = st.radio("Tầm dự báo", HORIZONS, format_func=lambda d: f"{d} ngày",
+                       horizontal=True, index=0, key="horizon")
+    h = res.steps[horizon]
+    fut_dates = res.future_dates[:h]
+    path = runs[best]["future"][:h]
+    lo_q, hi_q = lo_all[:h], hi_all[:h]
+    change = path[-1] / close[-1] - 1
+    f1, f2 = st.columns(2)
+    f1.metric(f"Dự báo {fut_dates[-1]:%d/%m/%Y}", f"{path[-1]:,.2f}", f"{change:+.2%}")
+    f2.metric("Khoảng 95%", f"{path[-1] * np.exp(lo_q[-1]):,.2f} – "
+                            f"{path[-1] * np.exp(hi_q[-1]):,.2f}")
     st.markdown(f"Dự báo **{h} phiên** giao dịch trong **{horizon} ngày** tới "
                 f"({fut_dates[0]:%d/%m/%Y} – {fut_dates[-1]:%d/%m/%Y}) bằng **{best}**.")
     others = st.multiselect("So sánh thêm mô hình (tối đa 3)",
