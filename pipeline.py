@@ -111,16 +111,21 @@ def run_models(res, models=None, progress=None, path=None, registry=None):
     todo = [m for m in (models or list(registry)) if m not in res.runs]
     S = len(res.future_dates)
     dates = df.index.append(res.future_dates)
+    errors = {}
     for i, name in enumerate(todo):
         if progress:
             progress(i, len(todo), name)
-        model = registry[name]()
-        with Timer() as tf, warnings.catch_warnings():
-            warnings.simplefilter("ignore")
-            info = model.fit(df, res.n)
-        with Timer() as tp:
-            test = model.paths(df, res.origins, S, dates)
-        future = model.paths(df, [len(df) - 1], S, dates)[0]
+        try:
+            model = registry[name]()
+            with Timer() as tf, warnings.catch_warnings():
+                warnings.simplefilter("ignore")
+                info = model.fit(df, res.n)
+            with Timer() as tp:
+                test = model.paths(df, res.origins, S, dates)
+            future = model.paths(df, [len(df) - 1], S, dates)[0]
+        except Exception as e:               # một mô hình lỗi không làm hỏng cả lượt chạy
+            errors[name] = f"{type(e).__name__}: {e}"
+            continue
         res.runs[name] = {"test": test, "future": future, "fit_seconds": tf.seconds,
                           "predict_seconds": tp.seconds,
                           "info": ", ".join(f"{k}={v}" for k, v in info.items())}
@@ -130,6 +135,7 @@ def run_models(res, models=None, progress=None, path=None, registry=None):
                 pickle.dump(res, f)
     if progress:
         progress(len(todo), len(todo), None)
+    res.errors = errors                      # mô hình lỗi: không lưu kết quả, lần sau chạy lại
     return res
 
 

@@ -1,15 +1,17 @@
-# Thư viện chạy web app (Streamlit Community Cloud cài từ file này)
-streamlit>=1.40
-plotly>=5.20
-tensorflow-cpu
-keras>=3
-pandas>=2.2
-numpy
-scipy
-scikit-learn
-statsmodels>=0.14
-xgboost
-prophet
-holidays
-requests
-threadpoolctl
+# Thư viện chạy web app (Streamlit Community Cloud cài từ file này).
+# Khóa đúng phiên bản đã kiểm tra trên máy (Python 3.12) để máy chủ cài giống hệt.
+streamlit==1.69.0
+plotly==7.3.0
+tensorflow-cpu==2.22.0
+keras==3.16.0
+pandas==3.1.2
+numpy==2.5.5
+scipy==1.18.1
+scikit-learn==1.10.0
+statsmodels==0.15.0
+xgboost==3.5.0
+prophet==1.6.0
+cmdstanpy==2.0.0
+holidays==0.111
+requests==2.34.2
+threadpoolctl==3.8.0

@@ -93,7 +93,7 @@ h_all = res.steps[H_MAX]
 tab = comparison(runs, Y, base, h_all)
 best = best_model(tab) if len(tab) > 1 else BENCHMARK
 ranking = tab.drop(index=BENCHMARK, errors="ignore")["RMSE"].sort_values().index.tolist()
-top3 = ranking[:3]
+top3 = ranking[:3] or [BENCHMARK]                   # mọi mô hình khác đều lỗi
 vol = volatility(close)
 
 st.title(f"📈 {res.symbol}")
@@ -111,6 +111,15 @@ if flat > 0.2 or no_trade > 0.05:
     st.warning(f"⚠️ **{res.symbol} ít thanh khoản:** trong 250 phiên gần nhất có {flat:.0%} "
                f"phiên giá không đổi và {no_trade:.0%} phiên không có giao dịch. Giá thay "
                "đổi thất thường nên dự báo kém tin cậy hơn các mã giao dịch sôi động.")
+
+failed = {k: v for k, v in getattr(res, "errors", {}).items()
+          if k in st.session_state.models}
+if failed:
+    st.warning("⚠️ Một số mô hình bị lỗi khi chạy nên đã bỏ qua: **"
+               + ", ".join(failed) + "**. Các mô hình còn lại vẫn dùng bình thường.")
+    with st.expander("Chi tiết lỗi"):
+        for k, v in failed.items():
+            st.code(f"{k}: {v}", language=None)
 
 t_data, t_cmp, t_fc = st.tabs(["① Dữ liệu", "② So sánh mô hình", "③ Dự báo"])
 
