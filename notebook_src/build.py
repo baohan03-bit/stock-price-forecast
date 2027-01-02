@@ -1,10 +1,10 @@
-"""Dựng lại notebook 01 và 03 từ mã nguồn, chạy và xuất HTML.
+"""Dựng lại notebook 01, 03, 04 từ mã nguồn, chạy và xuất HTML.
 
-  .venv\\Scripts\\python.exe notebook_src\\build.py          cả hai notebook
+  .venv\\Scripts\\python.exe notebook_src\\build.py          mọi notebook
   .venv\\Scripts\\python.exe notebook_src\\build.py 03       chỉ notebook 03
 
-Nội dung notebook nằm trong make_nb01.py, make_nb03.py; phần kết luận của
-notebook 03 nằm trong ket_luan_03.md (sửa số liệu ở đó khi dữ liệu thay đổi).
+Nội dung notebook nằm trong make_nb01.py, make_nb03.py, make_nb04.py; phần kết luận
+nằm trong ket_luan_03.md, ket_luan_04.md (sửa số liệu ở đó khi dữ liệu thay đổi).
 Notebook được chạy bằng chính Python đang gọi script này (nên dùng .venv).
 """
 import subprocess
@@ -20,6 +20,7 @@ ROOT = SRC.parent
 NOTEBOOKS = {
     "01": ("make_nb01.py", "01_du_lieu_eda.ipynb", []),
     "03": ("make_nb03.py", "03_so_sanh_mo_hinh.ipynb", [str(SRC / "ket_luan_03.md")]),
+    "04": ("make_nb04.py", "04_xu_huong_rui_ro.ipynb", [str(SRC / "ket_luan_04.md")]),
 }
 
 

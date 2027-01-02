@@ -24,15 +24,21 @@ flowchart LR
     G --> G2["Người dùng<br/>chọn mô hình"]
     G2 --> H["Người dùng chọn tầm<br/>10 / 20 / 30 ngày"]
     H --> I["Dự báo tương lai<br/>+ khoảng 95%"]
+    D --> J["Xu hướng: Logistic, RF, XGBoost<br/>xác suất tăng (mốc: tỷ lệ cơ sở)"]
+    D --> K["Rủi ro: GARCH, GJR, HAR...<br/>biến động, VaR, CVaR, sụt giảm"]
 ```
+
+Web có 5 tab: **① Dự báo giá**, **② Xu hướng** (xác suất tăng; xác suất tăng mạnh, giảm mạnh, đi ngang theo ngưỡng X%), **③ Rủi ro** (độ biến động dự báo, mức biến động so với lịch sử, VaR và CVaR 95%, xác suất sụt giảm từ đỉnh ≥ Y%, cảnh báo), **④ So sánh mô hình giá**, **⑤ Dữ liệu**. Mọi dự báo đều kèm đánh giá trên cùng tập kiểm tra.
 
 Kết quả huấn luyện được lưu ở `cache/` theo mã và ngày dữ liệu, nên đổi tầm dự báo hay chạy lại cùng mã trong ngày không phải huấn luyện lại.
 
 | File | Nội dung |
 |---|---|
-| `app.py` | Giao diện Streamlit: 3 tab Dữ liệu, So sánh mô hình, Dự báo |
+| `app.py` | Giao diện Streamlit: 5 tab Dự báo giá, Xu hướng, Rủi ro, So sánh mô hình giá, Dữ liệu |
 | `pipeline.py` | Mã → tải dữ liệu → huấn luyện/kiểm tra từng mô hình → dự báo tương lai; lưu `cache/` theo ngày |
 | `selection.py` | Chỉ số theo tầm dự báo, chọn mô hình tốt nhất, khoảng dự báo 95%, backtest |
+| `direction.py` | Xu hướng: 17 đặc trưng, Logistic Regression, Random Forest, XGBoost dự báo xác suất tăng; Brier, BSS, AUC, DM |
+| `risk.py` | Rủi ro: EWMA, GARCH, GJR-GARCH, HAR, XGBoost dự báo biến động (có hiệu chỉnh mức); VaR, CVaR, sụt giảm bằng mô phỏng lịch sử có lọc; QLIKE, Kupiec |
 | `trading_calendar.py` | Phiên giao dịch tương lai (bỏ cuối tuần, ngày lễ Việt Nam) |
 | `web/charts.py` | Biểu đồ plotly |
 
@@ -64,14 +70,16 @@ Thời gian chạy đủ 10 mô hình cho một mã trên máy Ryzen 7 7730U: kh
 | `plots.py` | - | Biểu đồ dùng chung |
 | `run_classic.py` | Chạy | Huấn luyện mô hình cổ điển, lưu dự báo và thời gian |
 | `train_deep.py` | Chạy | Huấn luyện học sâu (4 tiến trình song song) |
-| `notebook_src/` | Notebook | Mã tạo notebook 01, 03 và phần kết luận; `python notebook_src/build.py` dựng lại, chạy và xuất HTML |
+| `notebook_src/` | Notebook | Mã tạo notebook 01, 03, 04 và phần kết luận; `python notebook_src/build.py` dựng lại, chạy và xuất HTML |
 | `run_web_eval.py` | Chạy | Chạy quy trình của web trên 5 mã (cho mục 6 của notebook 03) |
+| `run_extras_eval.py` | Chạy | Chạy mô hình xu hướng và rủi ro trên 5 mã (cho notebook 04) |
 | `run_all.py` | Chạy | Tải dữ liệu mới và chạy toàn bộ |
 
 Notebook (đọc theo thứ tự):
 
 1. `01_du_lieu_eda.ipynb`: dữ liệu, làm sạch, EDA, ADF, đặc trưng, chia train/test
 2. `03_so_sanh_mo_hinh.ipynb`: so sánh 10 mô hình trên 5 mã về độ chính xác, thời gian và hiệu quả đầu tư (mục 1-5: dự báo 1 phiên; mục 6: bản web dự báo 10/20/30 ngày; mục 7: kết luận)
+3. `04_xu_huong_rui_ro.ipynb`: kiểm tra dự báo xu hướng (xác suất tăng) và rủi ro (biến động, VaR, CVaR, sụt giảm) trên 5 mã
 
 `Cao_Rf_Colab.ipynb` là notebook độc lập để cào lợi suất trái phiếu chính phủ trên Google Colab.
 

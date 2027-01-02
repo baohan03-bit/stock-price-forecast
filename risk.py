@@ -12,6 +12,12 @@ Mô hình:
   HAR                hồi quy log biến động tương lai theo biến động 1, 5, 22 phiên qua (Corsi, 2009)
   XGBoost            như HAR nhưng thêm biên độ giá cao-thấp, khối lượng, mức sụt giảm...
 
+Hiệu chỉnh mức (GARCH, GJR-GARCH, HAR, XGBoost): các mô hình này học mức biến động dài hạn
+từ tập huấn luyện nên dễ lệch mức khi thị trường đổi trạng thái. Dự báo được nhân với tỷ lệ
+(tổng r² thật / tổng phương sai dự báo 1 phiên) của 250 phiên ngay trước điểm cắt, chỉ dùng
+dữ liệu quá khứ. Kiểm tra trên 5 mã (notebook 04): với GARCH, sai lệch mức giảm từ ~15% còn
+~5% và VaR đạt kiểm định Kupiec ở 18/20 trường hợp thay vì 16/20.
+
 Rủi ro (VaR, CVaR, sụt giảm) bằng mô phỏng lịch sử có lọc (filtered historical simulation):
 chuẩn hóa return huấn luyện theo phương sai mô hình dự báo (z = r / sigma), rút ngẫu nhiên
 các khối z liền nhau để giữ tính bầy đàn của biến động, rồi nhân với độ biến động dự báo.
@@ -28,6 +34,7 @@ DAYS = 252
 WARMUP = 66                  # cần 66 phiên quá khứ để tính đặc trưng
 LEVEL = 0.95                 # VaR, CVaR 95%
 N_SIM = 4000                 # số kịch bản mô phỏng
+CALIB_WINDOW = 250           # số phiên để hiệu chỉnh mức
 BLOCK = 5                    # độ dài khối khi rút z
 BENCHMARK = "Lịch sử 60 phiên"
 
@@ -72,8 +79,10 @@ def realized_drawdown(close, origins, h):
 
 # ------------------------------------------------------------------ Mô hình
 class VolModel:
-    """fit(df, n): ước lượng trên df.iloc[:n]. var(df, origins, h): V_h tại từng điểm cắt."""
+    """fit(df, n): ước lượng trên df.iloc[:n]. var(df, origins, h): V_h tại từng điểm cắt.
+    calibrate = True: dự báo được hiệu chỉnh mức theo sai lệch gần đây (xem đầu file)."""
     name = ""
+    calibrate = False
 
     def fit(self, df, n):
         self.n = n
@@ -111,6 +120,8 @@ class EWMA(VolModel):
 class Garch(VolModel):
     """GARCH(1,1) hoặc GJR-GARCH(1,1) (gjr=True), phân phối chuẩn (QMLE).
     f[t] = omega + (alpha + gamma*1[e_t<0]) e_t² + beta f[t-1] là phương sai dự báo cho phiên t+1."""
+
+    calibrate = True
 
     def __init__(self, gjr=False):
         self.gjr = gjr
@@ -164,6 +175,7 @@ def _rolling_logvar(r2, w, floor):
 class _Direct(VolModel):
     """Hồi quy trực tiếp log(RV_h / h) theo đặc trưng tại điểm cắt, một mô hình cho mỗi h.
     Đổi về phương sai có hiệu chỉnh 'smearing' (Duan, 1983) vì E[exp(sai số)] > 1."""
+    calibrate = True
 
     def features(self, df):
         raise NotImplementedError
@@ -239,13 +251,29 @@ def vol_models():
 
 
 # -------------------------------------------------------------- Mô phỏng
-def z_pool(df, n, model):
+def level_factor(df, model, window=CALIB_WINDOW):
+    """Hệ số hiệu chỉnh mức tại mỗi phiên o: tổng r²[t+1] / tổng V_1[t], t = o-window..o-1
+    (chỉ dùng dữ liệu đến hết phiên o). Bằng 1 khi chưa đủ dữ liệu."""
+    close = df["Close"].to_numpy()
+    N = len(close)
+    r2 = np.nan_to_num(log_returns(close)) ** 2
+    v1 = np.full(N, np.nan)
+    o = np.arange(WARMUP, N)
+    v1[o] = model.var(df, o, 1)
+    nxt = pd.Series(np.r_[r2[1:], np.nan])                   # nxt[t] = r²[t+1]
+    num = nxt.rolling(window).sum().shift(1).to_numpy()
+    den = pd.Series(v1).rolling(window).sum().shift(1).to_numpy()
+    c = num / den
+    return np.where(np.isfinite(c) & (c > 0), c, 1.0)
+
+
+def z_pool(df, n, model, factor=None):
     """Return huấn luyện chuẩn hóa theo phương sai dự báo 1 phiên của mô hình, trừ đi
     trung bình: đo rủi ro với giả định lợi nhuận kỳ vọng bằng 0 (không mang xu hướng
     tăng/giảm của quá khứ vào tương lai). Vẫn giữ nguyên độ lệch và đuôi dày."""
     r = log_returns(df["Close"].to_numpy())
     o = np.arange(WARMUP, n - 1)
-    v1 = model.var(df, o, 1)
+    v1 = model.var(df, o, 1) * (1.0 if factor is None else factor[o])
     z = r[o + 1] / np.sqrt(v1)
     z = z[np.isfinite(z)]
     return z - z.mean()
@@ -301,10 +329,11 @@ def non_overlap(origins, h, last):
 
 
 # ------------------------------------------------------------------ Chạy
-def run(df, n, origins, horizons, models=None):
+def run(df, n, origins, horizons, models=None, calibrate=True):
     """Ước lượng mọi mô hình biến động, dự báo V_h tại các điểm cắt kiểm tra và tại phiên
     cuối. Trả về dict tên -> {"test": (len(origins), len(horizons)), "future": (len(horizons),),
-    "z": z chuẩn hóa tập huấn luyện, "info", "seconds"}."""
+    "z": z chuẩn hóa tập huấn luyện, "info", "seconds"}. calibrate=False: tắt hiệu chỉnh mức
+    (để so sánh)."""
     import time
     out = {}
     last = len(df) - 1
@@ -313,9 +342,13 @@ def run(df, n, origins, horizons, models=None):
         try:
             m = make()
             info = m.fit(df, n)
-            test = np.column_stack([m.var(df, origins, h) for h in horizons])
-            future = np.array([m.var(df, [last], h)[0] for h in horizons])
-            z = z_pool(df, n, m)
+            adj = calibrate and m.calibrate
+            c = level_factor(df, m) if adj else np.ones(len(df))
+            test = np.column_stack([m.var(df, origins, h) * c[origins] for h in horizons])
+            future = np.array([m.var(df, [last], h)[0] * c[last] for h in horizons])
+            z = z_pool(df, n, m, c)
+            if adj:
+                info["hiệu chỉnh mức"] = f"×{c[last]:.2f}"
         except Exception as e:                               # một mô hình lỗi: bỏ qua
             out[name] = {"error": f"{type(e).__name__}: {e}"}
             continue
@@ -369,3 +402,23 @@ def best_vol_model(tables):
     """Mô hình có QLIKE/mốc trung bình (qua các tầm) thấp nhất."""
     score = pd.concat([t["QLIKE / mốc"] for t in tables.values()], axis=1).mean(axis=1)
     return score.idxmin()
+
+
+# ------------------------------------------------- Xác suất sự kiện tại nhiều điểm cắt
+def prob_above(S_end, v_h, h, shift, thr):
+    """P(log-return cuối kỳ > thr) tại từng điểm cắt: S_end là tổng z chuẩn hóa mô phỏng
+    (chung cho mọi điểm cắt), v_h và shift là mảng theo điểm cắt."""
+    s = np.sqrt(np.asarray(v_h) / h)
+    srt = np.sort(S_end)
+    return 1 - np.searchsorted(srt, (thr - np.asarray(shift)) / s, side="right") / len(srt)
+
+
+def shift_for(S_end, v_h, h, p_up):
+    """Độ dịch log-return để P(lợi nhuận > 0) đúng bằng p_up (mảng theo điểm cắt)."""
+    q = np.quantile(S_end, 1 - np.clip(p_up, 1e-3, 1 - 1e-3))
+    return -np.sqrt(np.asarray(v_h) / h) * q
+
+
+def drawdown_prob(S, v_h, h, level):
+    """P(sụt giảm lớn nhất trong h phiên >= level) tại từng điểm cắt."""
+    return np.array([np.mean(max_drawdown(np.sqrt(v / h) * S) >= level) for v in v_h])

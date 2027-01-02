@@ -108,7 +108,7 @@ def run_symbol(symbol, models=None, progress=None, use_cache=True):
                                    future_sessions(df.index[-1], max(HORIZONS))),
                      models, progress, path)
     errors = res.errors
-    if not getattr(res, "extras", None):
+    if getattr(res, "extras", {}).get("version") != EXTRAS_VERSION:
         if progress:
             progress(0, 1, EXTRAS)
         run_extras(res, path)
@@ -117,6 +117,7 @@ def run_symbol(symbol, models=None, progress=None, use_cache=True):
 
 
 EXTRAS = "xu hướng và rủi ro"
+EXTRAS_VERSION = 2          # tăng khi sửa direction.py/risk.py để cache cũ được tính lại
 
 
 def run_extras(res, path=None):
@@ -125,7 +126,7 @@ def run_extras(res, path=None):
     import direction
     import risk
     hs = res.extra_horizons
-    res.extras = {"h": hs,
+    res.extras = {"version": EXTRAS_VERSION, "h": hs,
                   "direction": direction.run(res.df, res.n, res.origins, hs),
                   "risk": risk.run(res.df, res.n, res.origins, hs)}
     if path:

@@ -365,7 +365,9 @@ with t_dir:
     st.plotly_chart(charts.return_hist(R, x), width="stretch")
     st.caption(f"Mô phỏng {risk.N_SIM:,} kịch bản: độ lớn dao động lấy từ mô hình biến động "
                f"{best_vol} (tab Rủi ro), chiều tăng/giảm khớp với xác suất tăng {p_up:.0%} "
-               f"của {dmodel}.")
+               f"của {dmodel}. Kiểm tra trên 5 mã (notebook 04): các xác suất này chỉ ngang "
+               "hoặc nhỉnh hơn tần suất lịch sử, chủ yếu phản ánh mức biến động (biến động cao "
+               "thì cả khả năng tăng mạnh lẫn giảm mạnh đều cao), không cho biết chiều đi của giá.")
 
     st.subheader("Đánh giá trên tập kiểm tra")
     st.caption(f"Mỗi phiên trong tập kiểm tra là một điểm cắt: mô hình dự báo xác suất giá sau "
@@ -474,7 +476,11 @@ with t_risk:
     st.caption("Độ biến động dự báo là tổng phương sai lợi nhuận h phiên tới, quy ra năm. "
                "VaR, CVaR và sụt giảm tính bằng mô phỏng lịch sử có lọc: lợi nhuận quá khứ "
                "được chuẩn hóa theo biến động của mô hình, rút ngẫu nhiên theo khối 5 phiên, "
-               "rồi nhân với biến động dự báo; giả định lợi nhuận kỳ vọng bằng 0.")
+               "rồi nhân với biến động dự báo; giả định lợi nhuận kỳ vọng bằng 0. GARCH, "
+               "GJR-GARCH, HAR, XGBoost được hiệu chỉnh mức theo sai lệch của 250 phiên gần nhất. "
+               "Kiểm tra trên 5 mã (notebook 04): GARCH, GJR-GARCH, HAR dự báo biến động tốt hơn "
+               "mốc ở mọi mã và mọi tầm; VaR 95% đạt kiểm định Kupiec ở 17/20 trường hợp, các "
+               "trường hợp còn lại đều thận trọng hơn cần thiết.")
 
 # ------------------------------------------------------- ④ So sánh mô hình giá
 with t_cmp:

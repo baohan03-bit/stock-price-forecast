@@ -1,4 +1,5 @@
-"""Chạy toàn bộ quy trình: tải dữ liệu -> mô hình cổ điển -> học sâu -> bản web (mục 6).
+"""Chạy toàn bộ quy trình: tải dữ liệu -> mô hình cổ điển -> học sâu -> bản web (mục 6)
+-> xu hướng và rủi ro (notebook 04).
 
   python run_all.py                mọi mã trong config.SYMBOLS
   python run_all.py FPT MWG        các mã chỉ định
@@ -11,6 +12,7 @@ import sys
 
 import data_loader
 import run_classic
+import run_extras_eval
 import run_web_eval
 import train_deep
 from config import RESULTS_DIR, SYMBOLS
@@ -25,4 +27,5 @@ if __name__ == "__main__":
     run_classic.main(symbols)
     ok = train_deep.main(symbols)
     run_web_eval.main(symbols, seeds=(0, 1, 2))
+    run_extras_eval.main(symbols, force=True)
     sys.exit(0 if ok else 1)
