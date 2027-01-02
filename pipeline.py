@@ -38,10 +38,17 @@ class Result:
     runs: dict = field(default_factory=dict)
     # runs[tên] = {"test": (số điểm cắt, S), "future": (S,), "fit_seconds",
     #              "predict_seconds", "info"}
+    extras: dict = field(default_factory=dict)
+    # extras = {"h": các tầm (phiên), "direction": {tên: ...}, "risk": {tên: ...}}
 
     @property
     def origins(self):
         return np.arange(self.n - 1, len(self.df) - 1)
+
+    @property
+    def extra_horizons(self):
+        """Tầm cho xu hướng và rủi ro: 1 phiên và các tầm 10/20/30 ngày lịch."""
+        return [1] + sorted(set(self.steps.values()))
 
     @property
     def steps(self):
@@ -97,9 +104,35 @@ def run_symbol(symbol, models=None, progress=None, use_cache=True):
     df, report = load_data(symbol)
     path = _cache_path(symbol, df)
     res = load_result(path) if use_cache else None
-    return run_models(res or Result(symbol, df, report, split_index(df),
-                                    future_sessions(df.index[-1], max(HORIZONS))),
-                      models, progress, path)
+    res = run_models(res or Result(symbol, df, report, split_index(df),
+                                   future_sessions(df.index[-1], max(HORIZONS))),
+                     models, progress, path)
+    errors = res.errors
+    if not getattr(res, "extras", None):
+        if progress:
+            progress(0, 1, EXTRAS)
+        run_extras(res, path)
+    res.errors = errors
+    return res
+
+
+EXTRAS = "xu hướng và rủi ro"
+
+
+def run_extras(res, path=None):
+    """Mô hình xu hướng (phân loại tăng/giảm) và biến động/rủi ro; nhanh (vài giây),
+    luôn chạy đủ mọi mô hình. Lưu vào res.extras và file cache."""
+    import direction
+    import risk
+    hs = res.extra_horizons
+    res.extras = {"h": hs,
+                  "direction": direction.run(res.df, res.n, res.origins, hs),
+                  "risk": risk.run(res.df, res.n, res.origins, hs)}
+    if path:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with open(path, "wb") as f:
+            pickle.dump(res, f)
+    return res
 
 
 def run_models(res, models=None, progress=None, path=None, registry=None):

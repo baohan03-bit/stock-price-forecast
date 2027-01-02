@@ -50,8 +50,8 @@ def bars(values, title, highlight=None, fmt=".3f", log=False, xtitle=None, ref=N
     return fig
 
 
-def forecast(df, dates, best_name, best, lo, hi, others=None, history=120):
-    """Giá thật gần đây + đường dự báo của mô hình tốt nhất (kèm khoảng 95%) +
+def forecast(df, dates, best_name, best, lo, hi, others=None, history=120, is_best=True):
+    """Giá thật gần đây + đường dự báo của mô hình được chọn (kèm khoảng 95%) +
     tối đa 3 mô hình khác để so sánh. Đường dự báo nối từ phiên cuối cùng."""
     hist = df["Close"].iloc[-history:]
     x0, y0 = hist.index[-1], hist.iloc[-1]
@@ -69,7 +69,7 @@ def forecast(df, dates, best_name, best, lo, hi, others=None, history=120):
         fig.add_trace(go.Scatter(x=xs, y=[y0, *path], name=name,
                                  line=dict(color=c, width=2, dash="dot"),
                                  hovertemplate="%{x|%d/%m}: %{y:,.2f}<extra>" + name + "</extra>"))
-    fig.add_trace(go.Scatter(x=xs, y=[y0, *best], name=f"{best_name} (tốt nhất)",
+    fig.add_trace(go.Scatter(x=xs, y=[y0, *best], name=f"{best_name} (tốt nhất)" if is_best else best_name,
                              line=dict(color=ORANGE, width=2.5), mode="lines+markers",
                              marker=dict(size=8, line=dict(color="#ffffff", width=2)),
                              hovertemplate="%{x|%d/%m/%Y}: %{y:,.2f}<extra>" + best_name
@@ -93,3 +93,71 @@ def error_by_step(runs_rmse, highlight):
     _layout(fig, "RMSE theo số phiên dự báo", height=340, ytitle="RMSE", hovermode="x")
     fig.update_xaxes(title="Phiên thứ", dtick=1 if len(y) <= 20 else 2)
     return fig
+
+
+UP, DOWN, FLAT = AQUA, ORANGE, "#b5b5b5"
+
+
+def return_hist(R, x):
+    """Phân phối lợi nhuận mô phỏng (%), tô 3 vùng: giảm quá X%, đi ngang, tăng quá X%."""
+    lo, hi = np.percentile(R, [0.5, 99.5])
+    size = x / max(1, round(x / ((hi - lo) / 60)))          # mép cột trùng đúng ±X
+    start = -x - size * np.ceil((-x - lo) / size)
+    bins = dict(start=start, end=hi + size, size=size)
+    fig = go.Figure()
+    for mask, name, c in ((R < -x, f"Giảm hơn {x:g}%", DOWN),
+                          ((R >= -x) & (R <= x), "Đi ngang", FLAT),
+                          (R > x, f"Tăng hơn {x:g}%", UP)):
+        fig.add_trace(go.Histogram(x=R[mask], xbins=bins, name=name, marker_color=c,
+                                   marker_line=dict(color="#ffffff", width=1),
+                                   hovertemplate="%{x:.1f}%: %{y} kịch bản<extra>" + name
+                                   + "</extra>"))
+    for v in (-x, x):
+        fig.add_vline(x=v, line=dict(color=INK2, width=1, dash="dot"))
+    _layout(fig, "Phân phối lợi nhuận mô phỏng", height=320, barmode="overlay",
+            ytitle="Số kịch bản", bargap=0)
+    fig.update_xaxes(title="Lợi nhuận cuối kỳ (%)", range=[lo, hi])
+    return fig
+
+
+def calibration(cal):
+    """Độ tin cậy của xác suất: xác suất dự báo (trục ngang) so với tỷ lệ tăng thật."""
+    fig = go.Figure()
+    fig.add_trace(go.Scatter(x=[0, 1], y=[0, 1], mode="lines", name="Hoàn hảo",
+                             line=dict(color=AXIS, width=1, dash="dot"), hoverinfo="skip"))
+    fig.add_trace(go.Scatter(x=cal["p"], y=cal["y"], mode="lines+markers", name="Mô hình",
+                             line=dict(color=ORANGE, width=2),
+                             marker=dict(size=np.clip(cal["n"] ** 0.5 * 1.6, 8, 22),
+                                         line=dict(color="#ffffff", width=2)),
+                             customdata=cal["n"],
+                             hovertemplate="Dự báo %{x:.0%}<br>Thực tế %{y:.0%}"
+                                           "<br>%{customdata} lần<extra></extra>"))
+    _layout(fig, "Độ tin cậy của xác suất (tập kiểm tra)", height=340,
+            ytitle="Tỷ lệ tăng thật", showlegend=False)
+    fig.update_xaxes(title="Xác suất tăng dự báo", range=[0, 1], tickformat=".0%")
+    fig.update_yaxes(range=[0, 1], tickformat=".0%")
+    return fig
+
+
+def vol_history(vol, band, points, history=250):
+    """Độ biến động 60 phiên (năm hóa, %) gần đây, dải 25-75% lịch sử và đường dự báo
+    nối từ hôm nay. points: list (ngày cuối tầm, giá trị, nhãn tầm)."""
+    v = vol.iloc[-history:]
+    fig = go.Figure()
+    fig.add_hrect(y0=band[0], y1=band[1], fillcolor="#efefef", opacity=0.7, line_width=0,
+                  layer="below")
+    fig.add_annotation(x=v.index[0], y=band[0], text=" Mức bình thường (25-75% lịch sử)",
+                       showarrow=False, xanchor="left", yanchor="bottom",
+                       font=dict(color=INK2, size=11))
+    fig.add_trace(go.Scatter(x=v.index, y=v, name="Biến động 60 phiên qua",
+                             line=dict(color=BLUE, width=2),
+                             hovertemplate="%{x|%d/%m/%Y}: %{y:.1f}%<extra></extra>"))
+    fig.add_trace(go.Scatter(x=[v.index[-1]] + [p[0] for p in points],
+                             y=[v.iloc[-1]] + [p[1] for p in points],
+                             mode="lines+markers", name="Dự báo (trung bình đến cuối tầm)",
+                             customdata=["Hôm nay"] + [p[2] for p in points],
+                             line=dict(color=ORANGE, width=2),
+                             marker=dict(color=ORANGE, size=9,
+                                         line=dict(color="#ffffff", width=2)),
+                             hovertemplate="%{customdata}: %{y:.1f}%<extra>Dự báo</extra>"))
+    return _layout(fig, "Độ biến động (năm hóa, %)", height=360, ytitle="%", hovermode="closest")
